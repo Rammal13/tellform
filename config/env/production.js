@@ -1,7 +1,7 @@
 'use strict';
 
 module.exports = {
-	baseUrl: 'kioskform-dev.herokuapp.com',
+	baseUrl: 'kioskform.herokuapp.com',
 	db: {
 		uri: process.env.MONGOHQ_URL || process.env.MONGOLAB_URI || 'mongodb://' + (process.env.DB_1_PORT_27017_TCP_ADDR || 'localhost') + '/mean',
 		options: {
@@ -19,7 +19,7 @@ module.exports = {
 		}
 	},
 	sessionCookie: {
-		domain: 'kioskform-dev.herokuapp.com'
+		domain: 'kioskform.herokuapp.com'
 	},
 	assets: {
 		// lib: {
@@ -67,7 +67,7 @@ module.exports = {
 	mailer: {
 		from: process.env.MAILER_FROM || '',
 		options: {
-			service: process.env.MAILER_SERVICE_PROVIDER || '',
+			service: process.env.MAILER_SERVICE_PROVIDER || 'no-reply@kioskform.herokuapp.com',
 			auth: {
 				user: process.env.MAILER_EMAIL_ID || '',
 				pass: process.env.MAILER_PASSWORD || ''
