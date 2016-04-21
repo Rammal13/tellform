@@ -10,11 +10,6 @@ var should = require('should'),
 	config = require('../../config/config'),
 	tmpUser = mongoose.model(config.tempUserCollection),
 	url = require('url');
-//
-// var mailosaur = require('mailosaur')(config.mailosaur.key),
-// 	mailbox = new mailosaur.Mailbox(config.mailosaur.mailbox_id);
-//
-// var mandrill = require('node-mandrill')(config.mailer.options.auth.pass);
 
 /**
  * Globals
@@ -25,19 +20,16 @@ var username, userSession;
 
 username = 'testActiveAccount1.be1e58fb@mailosaur.in';
 
-//Initialize Session
-userSession = Session(app);
-
 /**
  * Form routes tests
  */
 describe('User CRUD tests', function() {
-	//this.timeout(15000);
+	this.timeout(30000);
 
 	beforeEach(function() {
 		// Create user credentials
 		credentials = {
-			username: 'be1e58fb@mailosaur.in',
+			username: 'test7@test.com',
 			password: 'password'
 		};
 
@@ -50,124 +42,69 @@ describe('User CRUD tests', function() {
 			password: credentials.password,
 			provider: 'local'
 		};
-
+        
+        //Initialize Session
+        userSession = Session(app);        
 	});
 
-	//describe(' > Create, Verify and Activate a User > ', function() {
+	describe(' > Create, Verify and Activate a User > ', function() {
 		//this.timeout(15000);
 
 		it('should be able to create a temporary (non-activated) User', function(done) {
-			//_User.email = _User.username = username;
 			userSession.post('/auth/signup')
 				.send(_User)
 				.expect(200)
 				.end(function(FormSaveErr, FormSaveRes) {
 					// Handle error
 					should.not.exist(FormSaveErr);
-					done();
+                    
+                    tmpUser.findOne({username: _User.username}, function (err, user) {
+                        should.not.exist(err);
+                        should.exist(user);
+                        _tmpUser = user;
 
-					// 	// mandrill('/messages/search', {
-					// 	//     query: "subject:Confirm",
-					// 	//     senders: [
-					// 	//         "test@forms.polydaic.com"
-					// 	//     ],
-					// 	//        limit: 1
-					// 	// }, function(error, emails) {
-					// 	//     if (error) console.log( JSON.stringify(error) );
+                        _User.username.should.equal(user.username);
+                        _User.firstName.should.equal(user.firstName);
+                        _User.lastName.should.equal(user.lastName);
+                        activateToken = user.GENERATED_VERIFYING_URL;
+                        console.log('activateToken: '+activateToken);
+                        
+                        userSession.get('/auth/verify/'+activateToken)
+                            .expect(200)
+                            .end(function(VerifyErr, VerifyRes) {
+                                // Handle error
+                                if (VerifyErr) return done(VerifyErr);
+                                (VerifyRes.text).should.equal('User successfully verified');
+                                
+                                userSession.post('/auth/signin')
+                                    .send(credentials)
+                                    .expect('Content-Type', /json/)
+                                    .expect(200)
+                                    .end(function(signinErr, signinRes) {
+                                        // Handle signin error
+                                        if (signinErr) return done(signinErr);
 
-					// 	//     var confirmation_email = emails[0];
+                                        var user = signinRes.body;
+                                        (user.username).should.equal(credentials.username);
 
-					// 	// 	mandrill('/messages/content', {
-					// 	// 	    id: confirmation_email._id
-					// 	// 	}, function(error, email) {
-					// 	// 	    if (error) console.log( JSON.stringify(error) );
+                                        userSession.get('/auth/signout')
+                                            .expect(200)
+                                            .end(function(signoutErr, signoutRes) {
 
-					// 	// 	    // console.log(email);
-					// 	// 	    var link = _(email.text.split('\n')).reverse().value()[1];
-					// 	// 	    console.log(link);
-					// 	// 	    activateToken = _(url.parse(link).hash.split('/')).reverse().value()[0];
-					// 	// 	    console.log('actual   activateToken: '+ activateToken);
-					// 	// 	    console.log('expected activateToken: ' + user.GENERATED_VERIFYING_URL);
+                                                // Handle signout error
+                                                if (signoutErr) return done(signoutErr);
 
-					// 	// 	    done();
+                                                (signoutRes.text).should.equal('You have successfully logged out.');
 
-					// 	// 	});
-					// 	// });
-
-					// 	// mailbox.getEmails(function(err, _emails) {
-					// 	// 	if(err) done(err);
-
-					// 	// 	var emails = _emails;
-
-					// 	// 	console.log('mailbox.getEmails:');
-					// 	// 	console.log(emails[0].text.links);
-
-					// 	// 	var link = emails[0].text.links[0].href;
-					// 	// 	activateToken = _(url.parse(link).hash.split('/')).reverse().value()[0];
-					// 	// 	console.log('actual   activateToken: '+ activateToken);
-					// 	// 	console.log('expected activateToken: ' + user.GENERATED_VERIFYING_URL);
-					// 	// 	(activateToken).should.equal(user.GENERATED_VERIFYING_URL);
-
-					// 	// 	done();
-					// 	// });
-					// });
+                                                done();
+                                            });
+                                    });
+                            });
+                    });
 				});
 		});
 
-		it('should produce valid activation token', function(done) {
-			console.log('activation token');
-			tmpUser.findOne({username: _User.username}, function (err, user) {
-				should.not.exist(err);
-				should.exist(user);
-				_tmpUser = user;
-
-				_User.username.should.equal(user.username);
-				_User.firstName.should.equal(user.firstName);
-				_User.lastName.should.equal(user.lastName);
-				activateToken = user.GENERATED_VERIFYING_URL;
-
-				done();
-			});
-		});
-
-		it('should be able to verify a User Account', function(done) {
-			//console.log('activateToken: '+activateToken);
-			userSession.get('/auth/verify/'+activateToken)
-				.expect(200)
-				.end(function(VerifyErr, VerifyRes) {
-					// Handle error
-					if (VerifyErr) return done(VerifyErr);
-					(VerifyRes.text).should.equal('User successfully verified');
-					done();
-				});
-		});
-
-		it('should be able to login and logout a verified User Account', function(done) {
-			userSession.post('/auth/signin')
-				.send(credentials)
-				.expect('Content-Type', /json/)
-				.expect(200)
-				.end(function(signinErr, signinRes) {
-					// Handle signin error
-					if (signinErr) return done(signinErr);
-
-					var user = signinRes.body;
-					(user.username).should.equal(credentials.username);
-
-					userSession.get('/auth/signout')
-						.expect(200)
-						.end(function(signoutErr, signoutRes) {
-
-							// Handle signout error
-							if (signoutErr) return done(signoutErr);
-
-							(signoutRes.text).should.equal('Successfully logged out');
-
-							done();
-						});
-				});
-		});
-	//});
+	});
 
 	it(' > should be able to reset a User\'s password');
 
@@ -176,11 +113,8 @@ describe('User CRUD tests', function() {
 	afterEach(function(done) {
 		User.remove().exec(function () {
 			tmpUser.remove().exec(function(){
-				// mailbox.deleteAllEmail(function (err, body) {
-					// if(err) throw err;
-					//userSession.destroy();
-					done();
-				// });
+                userSession.destroy();
+                done();
 			});
 		});
 	});
