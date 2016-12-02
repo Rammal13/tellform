@@ -1,23 +1,21 @@
 # Build:
-# docker build -t meanjs/mean .
+# docker build -t tellform -f ./Dockerfile .
 #
 # Run:
-# docker run -it meanjs/mean
-#
-# Compose:
-# docker-compose up -d
-
-FROM ubuntu:latest
+# docker run -it tellform
+FROM  phusion/baseimage:0.9.19
 MAINTAINER David Baldwynn <team@tellform.com>
 
-# 80 = HTTP, 443 = HTTPS, 3000 = TellForm server, 35729 =livereload, 8080 = node-inspector, 6379 = redis, 27017 = mongo
-EXPOSE 80 443 3000 35729 8080
+# 3000 = TellForm server, 35729 = livereload, 8080 = node-inspector
+EXPOSE 3000 35729 8080
 
 # Set development environment as default
 ENV NODE_ENV development
+ENV BASE_URL tellform.dev
+ENV PORT 3000
 
 # Install Utilities
-RUN apt-get update -q  \
+RUN apt-get update -q \
  && apt-get install -yqq \
  curl \
  git \
@@ -38,7 +36,7 @@ RUN sudo apt-get install -yq nodejs \
  && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
 # Install MEAN.JS Prerequisites
-RUN npm install --quiet -g grunt bower mocha karma-cli pm2 && npm cache clean
+RUN npm install --quiet -g grunt bower && npm cache clean
 
 RUN mkdir -p /opt/tellform/public/lib
 WORKDIR /opt/tellform
@@ -49,14 +47,12 @@ WORKDIR /opt/tellform
 # when the local package.json file changes.
 # Add npm package.json
 COPY package.json /opt/tellform/package.json
-#RUN npm install --quiet && npm cache clean
 RUN npm install --production
 RUN mv ./node_modules ./node_modules.tmp && mv ./node_modules.tmp ./node_modules && npm install
 
 # Add bower.json
 COPY bower.json /opt/tellform/bower.json
 COPY .bowerrc /opt/tellform/.bowerrc
-#RUN bower install --quiet --allow-root --config.interactive=false
 
 COPY ./app /opt/tellform/app
 COPY ./public /opt/tellform/public
@@ -64,8 +60,6 @@ COPY ./config /opt/tellform/config
 COPY ./gruntfile.js /opt/tellform/gruntfile.js
 COPY ./server.js /opt/tellform/server.js
 COPY ./.env /opt/tellform/.env
-
-
 
 # Run TellForm server
 CMD npm start
